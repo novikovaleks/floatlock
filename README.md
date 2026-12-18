@@ -93,6 +93,15 @@ straight from this repository.
 [DISCLOSURE.md](DISCLOSURE.md) describes the method in detail, with its
 variations, so that the idea is public prior art.
 
+Independent archives show when the project was first published,
+on 18 December 2026:
+
+- Wayback Machine:
+  [repository page](https://web.archive.org/web/20261218105907/https://github.com/novikovaleks/floatlock),
+  [DISCLOSURE.md](https://web.archive.org/web/20261218105933/https://github.com/novikovaleks/floatlock/blob/96af0f895849f96c5e5273207f1bc507b1b5323e/DISCLOSURE.md).
+- Software Heritage, first commit:
+  [swh:1:rev:96af0f895849f96c5e5273207f1bc507b1b5323e](https://archive.softwareheritage.org/swh:1:rev:96af0f895849f96c5e5273207f1bc507b1b5323e).
+
 ## Related work
 
 - [IllusionPIN](https://arxiv.org/abs/1708.06508) (NYU, 2017): a keypad drawn
