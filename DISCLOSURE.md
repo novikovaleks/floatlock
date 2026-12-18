@@ -103,6 +103,21 @@ Each variation can be combined with the method above and with the others.
 - Uses: unlocking a device, confirming a payment, entering a card PIN,
   approving a transaction, entering a one-time code.
 
+### 1.8 Background of the input area
+
+Behind the symbols, the input area shows a field of small dots ("liquid
+pixels"). The dots stand in rows that run diagonally across the screen
+(about 35° in the implementation, 12 px apart). A travelling wave bends
+each row (amplitude 6 px, wavelength 120 px) and colours its dots: red in
+the troughs, orange on the slopes and yellow on the crests, so the field
+looks like rippling liquid. A second, slower wave makes each dot grow and
+brighten a little. The dots around a surfacing symbol grow further,
+brighten and turn yellow, as if the symbol pushed the liquid up.
+
+Variations: other colours, row angles, wave shapes and speeds; a field
+without rows; dots that are the movable pixels of part 3, so that the
+ripples are physical.
+
 ## 2. Hybrid symbols: the real symbol up close, a decoy from afar (implemented)
 
 This part builds on hybrid images (Oliva, Torralba and Schyns, SIGGRAPH 2006)

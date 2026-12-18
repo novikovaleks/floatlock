@@ -45,6 +45,10 @@ constexpr float kBystanderDist = 1.00f; // человек сбоку стоит 
 constexpr float kDigitTop    = 210.0f; // область экрана, где всплывают цифры
 constexpr float kDigitBottom = kScreenH - 70.0f;
 constexpr float kDotStep     = 12.0f;  // шаг «жидких пикселей» фона
+constexpr float kRowAngle    = -0.6f;  // ряды точек идут наискось, радианы (около 35°)
+constexpr float kWaveAmp     = 6.0f;   // насколько волна изгибает ряд, px
+constexpr float kWaveLen     = 120.0f; // длина волны вдоль ряда, px
+constexpr float kWaveSpeed   = 1.3f;   // как быстро бежит волна
 constexpr float kShakeTime   = 0.5f;   // тряска точек при неверном коде
 constexpr float kRippleTime  = 0.6f;   // круги от касания пальца
 constexpr float kPopTime     = 0.4f;   // нажатая цифра светится зелёным
@@ -68,12 +72,15 @@ const Color kBackground  = {14, 14, 18, 255};
 const Color kPhoneBody   = {30, 30, 36, 255};
 const Color kPhoneEdge   = {70, 70, 82, 255};
 const Color kScreenColor = {6, 10, 18, 255};
-const Color kLiquidOwner = {60, 150, 235, 255};
+const Color kDotRed      = {225, 50, 30, 255};   // точки фона: во впадине волны
+const Color kDotOrange   = {255, 130, 25, 255};  // на склоне
+const Color kDotYellow   = {255, 215, 60, 255};  // на гребне
 const Color kLiquidSide  = {120, 120, 130, 255};
-const Color kGlow        = {80, 170, 255, 255};
+const Color kGlow        = {255, 150, 50, 255};
+const Color kDigitColor  = {250, 248, 245, 255};
 const Color kTextDim     = {150, 155, 170, 255};
 const Color kWrong       = {255, 90, 90, 255};
-const Color kTouch       = {255, 200, 80, 255};
+const Color kTouch       = {255, 255, 255, 255};
 const Color kPressed     = {52, 210, 123, 255};
 
 enum class Style { A, B };          // два вида корпуса телефона
@@ -399,12 +406,31 @@ void Update(App& app, float dt) {
 
 // ---------- Рисование ----------
 
+// Цвет точки по месту на волне: 0 — впадина (красный), 1 — гребень (жёлтый).
+Color WarmDot(float t) {
+    t = std::clamp(t, 0.0f, 1.0f);
+    return t < 0.5f ? ColorLerp(kDotRed, kDotOrange, t * 2.0f)
+                    : ColorLerp(kDotOrange, kDotYellow, t * 2.0f - 1.0f);
+}
+
 // «Жидкие пиксели»: каждая точка как будто на ножке и ходит вверх-вниз.
-// Высоту точки задают бегущие волны; у владельца всплывающие цифры
+// Точки стоят рядами наискось, и по рядам бежит волна. Она изгибает ряды
+// и красит точки: во впадине красные, на склоне оранжевые, на гребне жёлтые.
+// Высоту точки задают ещё и бегущие волны h; у владельца всплывающие цифры
 // приподнимают точки вокруг себя.
 void DrawLiquid(const App& app, Rectangle s, float radius, bool owner) {
-    for (float y = kDotStep * 0.5f; y < s.height; y += kDotStep) {
-        for (float x = kDotStep * 0.5f; x < s.width; x += kDotStep) {
+    const float ca = std::cos(kRowAngle), sa = std::sin(kRowAngle);
+    const float cx = s.width / 2, cy = s.height / 2;
+    const float reach = 0.5f * std::hypot(s.width, s.height) + kWaveAmp;  // экран в осях рядов
+    const float k = 2.0f * PI / kWaveLen;
+    // u — вдоль ряда, v — поперёк рядов.
+    for (float v = -reach; v < reach; v += kDotStep) {
+        for (float u = -reach; u < reach; u += kDotStep) {
+            float wave = std::sin(u * k + v * 0.05f - app.time * kWaveSpeed);
+            float across = v + kWaveAmp * wave;
+            float x = cx + u * ca - across * sa;
+            float y = cy + u * sa + across * ca;
+            if (x < 2 || y < 2 || x > s.width - 2 || y > s.height - 2) continue;
             if (!InsideRounded({x, y}, s.width, s.height, radius)) continue;
 
             float h = 0.5f * std::sin(x * 0.045f + app.time * 1.7f) *
@@ -423,10 +449,11 @@ void DrawLiquid(const App& app, Rectangle s, float radius, bool owner) {
                 lift = std::min(lift, 1.5f);
             }
 
-            float bright = owner ? 0.18f + 0.10f * h + 0.35f * lift
+            // На гребне волны точка чуть ярче и крупнее.
+            float bright = owner ? 0.30f + 0.08f * h + 0.05f * wave + 0.35f * lift
                                  : 0.14f + 0.05f * h;
-            float dot = 1.5f + 0.6f * h + 1.2f * lift;
-            Color c = owner ? kLiquidOwner : kLiquidSide;
+            float dot = 1.6f + 0.5f * h + 0.2f * wave + 1.2f * lift;
+            Color c = owner ? WarmDot(0.5f + 0.5f * wave + 0.4f * lift) : kLiquidSide;
             DrawCircleV({s.x + x, s.y + y}, dot, Fade(c, std::clamp(bright, 0.0f, 1.0f)));
         }
     }
@@ -522,7 +549,7 @@ Texture2D HybridTile(Font font, int real, int decoy) {
             float edge = std::hypot(x + 0.5f - kTile / 2.0f, y + 0.5f - kTile / 2.0f) / R;
             float mask = std::clamp((1.0f - edge) / 0.25f, 0.0f, 1.0f);  // мягкий край диска
             float l = kHyBase + kHyLow * lowB[i] + kHyHigh * (A[i] - lowA[i]);
-            px[i] = {225, 238, 255, (unsigned char)(255.0f * mask * std::clamp(l, 0.0f, 1.0f))};
+            px[i] = {kDigitColor.r, kDigitColor.g, kDigitColor.b, (unsigned char)(255.0f * mask * std::clamp(l, 0.0f, 1.0f))};
         }
     }
     Image img = {px.data(), kTile, kTile, 1, PIXELFORMAT_UNCOMPRESSED_R8G8B8A8};
@@ -563,7 +590,7 @@ void DrawDigits(const App& app, Rectangle s) {
         float size = fd.drawnSize();
         Vector2 c = {s.x + fd.pos.x, s.y + fd.pos.y};
         DrawCircleV(c, size * 0.75f, Fade(kGlow, 0.12f * e));
-        DrawTextCentered(app.digitFont, txt, c, size, Fade(RAYWHITE, e));
+        DrawTextCentered(app.digitFont, txt, c, size, Fade(kDigitColor, e));
     }
 }
 
@@ -768,8 +795,8 @@ void DrawTextFit(Font font, const char* text, Vector2 center, float size, float 
 
 // Демо для записи (--record): «палец» сам набирает код. Он нажимает центр
 // нужной цифры, когда та полностью всплыла, и не чаще раза в kGhostPause.
-constexpr float kGhostStart = 1.5f;  // сначала даём экрану наполниться цифрами
-constexpr float kGhostPause = 0.6f;
+constexpr float kGhostStart = 1.2f;  // сначала даём экрану наполниться цифрами
+constexpr float kGhostPause = 0.5f;
 
 void GhostFinger(App& app, float& nextTap) {
     if (app.mode != Mode::Locked || app.shake > 0.0f || app.unlockIn > 0.0f) return;
@@ -855,7 +882,7 @@ int main(int argc, char** argv) {
     const Rectangle ownerPhone = {40, kPhoneY, kPhoneW, kPhoneH};
     const Rectangle observerPhone = {kWindowW - 40 - kPhoneW, kPhoneY, kPhoneW, kPhoneH};
 
-    // Запись: 20 кадров в секунду, с «призрачным пальцем», до 1,8 с после разблокировки.
+    // Запись: 20 кадров в секунду, с «призрачным пальцем», до 1,4 с после разблокировки.
     constexpr float kRecordStep = 1.0f / 20.0f;
     float nextTap = kGhostStart, unlockedAt = -1.0f;
     if (recordDir && MakeDirectory(recordDir) != 0) {
@@ -932,7 +959,7 @@ int main(int argc, char** argv) {
         if (lastShot) break;
         if (recordDir) {
             if (app.mode == Mode::Unlocked && unlockedAt < 0.0f) unlockedAt = app.time;
-            bool done = unlockedAt >= 0.0f && app.time - unlockedAt > 1.8f;
+            bool done = unlockedAt >= 0.0f && app.time - unlockedAt > 1.4f;
             if (done || frame >= 600) {  // 600 кадров = 30 с: код так и не набрался
                 std::printf("Recorded %d frames to %s\n", frame, recordDir);
                 break;

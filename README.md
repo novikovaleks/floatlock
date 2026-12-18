@@ -72,7 +72,7 @@ The GIF above is recorded by the program itself: with `--record`, a
 
 ```bash
 ./build/floatlock --record frames
-ffmpeg -framerate 20 -i frames/frame%04d.png -vf "split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" docs/demo.gif
+ffmpeg -framerate 20 -i frames/frame%04d.png -vf "fps=12,crop=800:850:30:0,split[a][b];[a]palettegen=max_colors=128:stats_mode=full[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" docs/demo.gif
 ```
 
 Controls: click to tap a digit, `S` switches the phone style, `L` switches
