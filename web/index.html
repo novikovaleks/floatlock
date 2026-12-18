@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>floatlock — floating digits</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#06080f;--panel:#0d1220;--line:#232c40;--ink:#e8edf7;--dim:#8c95a8;--blue:#3c96eb;--accent:#ff6b5b;--body:#1e1e24;--edge:#464652}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header,main,footer{max-width:1240px;margin:0 auto;padding-inline:20px}
+header{padding-block:24px 4px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}
+h1{font-size:40px;line-height:1.05;margin:0;font-weight:600}
+header p{margin:0;color:var(--dim);max-width:68ch}
+.langs{display:flex;flex-wrap:wrap;gap:6px}
+.langs button{min-width:48px;padding:0 10px}
+main{padding-block:24px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,300px);gap:28px;align-items:start}
+.view{text-align:center}
+.view h2{font-size:18px;margin:0;font-weight:600}
+.view p{margin:2px 0 14px;color:var(--dim);font-size:14px}
+.phone{background:var(--body);border:2px solid var(--edge);border-radius:48px;padding:10px;max-width:360px;margin:0 auto}
+.phone canvas{display:block;width:100%;aspect-ratio:340/740;border-radius:38px;background:#060a12;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.b .phone{border-radius:30px}
+.b .phone canvas{border-radius:20px}
+#owner canvas{cursor:pointer}
+aside{background:var(--panel);border-radius:16px;padding:20px}
+aside h2{font-size:18px;margin:0 0 14px;font-weight:600}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg+.hint{margin:-4px 0 14px}
+.seg button{flex:1}
+button{min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#151c2c;color:var(--ink);font:inherit;font-size:15px;cursor:pointer}
+button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:8px;padding-top:8px;font-size:15px}
+.row input{grid-column:1/-1;width:100%;height:32px;margin:0;accent-color:var(--blue)}
+output{color:var(--dim);font-variant-numeric:tabular-nums}
+.pin{display:block;margin-top:14px;font-size:15px}
+.pin input{display:block;width:100%;margin-top:6px;min-height:44px;font:inherit;font-size:16px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#060a12;color:var(--ink);letter-spacing:.2em}
+.hint{font-size:13px;color:var(--dim);margin:6px 0 0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+pre{overflow-x:auto;font-size:13px;background:#060a12;padding:10px;border-radius:8px;margin:10px 0 0}
+footer{padding-block:4px 36px;color:var(--dim);font-size:14px}
+footer p{max-width:75ch;margin:0}
+@media(max-width:960px){main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}aside{grid-column:1/-1}}
+@media(max-width:620px){main{grid-template-columns:minmax(0,1fr)}h1{font-size:32px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <h1>floatlock</h1>
+    <div class="langs" id="langs" role="group" aria-label="Language" data-ta="lang"></div>
+  </div>
+  <p data-t="intro">Digits rise from the depths of the screen at random spots and fade away. Tap the digits of your code in order, wherever you catch them. Demo code: 314159.</p>
+</header>
+
+<main id="app">
+  <section class="view" id="owner">
+    <h2 data-t="owner">You (owner)</h2>
+    <p data-t="ownerSub">you see the digits</p>
+    <div class="phone"><canvas id="cOwner" role="img" aria-label="Owner's screen with rising digits" data-ta="ariaOwner"></canvas></div>
+  </section>
+  <section class="view" id="side">
+    <h2 data-t="side">Someone beside you</h2>
+    <p id="sideSub">sees the same screen from 1.0 m</p>
+    <div class="phone"><canvas id="cSide" role="img" aria-label="The screen as seen from the side" data-ta="ariaSide"></canvas></div>
+  </section>
+  <aside>
+    <h2 data-t="panel">How the digits rise</h2>
+    <div class="seg" role="group" aria-label="Screen" data-ta="screenGroup">
+      <button id="modeHybrid" type="button" aria-pressed="true" data-t="modeHybrid">Hybrid digits</button>
+      <button id="modePrivate" type="button" aria-pressed="false" data-t="modePrivate">Owner-only screen</button>
+    </div>
+    <p class="hint" id="modeHint">Real on any screen: up close you see the true digit, from afar a decoy.</p>
+    <div class="seg" role="group" aria-label="Phone style" data-ta="styleGroup">
+      <button id="styleA" type="button" aria-pressed="true" data-t="styleA">Style A</button>
+      <button id="styleB" type="button" aria-pressed="false" data-t="styleB">Style B</button>
+    </div>
+    <div id="ctl"></div>
+    <label class="pin" for="pin"><span data-t="pin">Code, 4–8 digits</span>
+      <input id="pin" type="text" inputmode="numeric" maxlength="8" value="314159" autocomplete="off">
+    </label>
+    <p class="hint" id="pinNote">Don't type your real phone code here.</p>
+    <div class="actions">
+      <button id="copy" type="button" data-t="copy">Copy settings</button>
+      <button id="reset" type="button" data-t="reset">Defaults</button>
+    </div>
+    <p class="hint" id="status" aria-live="polite"></p>
+    <pre id="out" hidden></pre>
+  </aside>
+</main>
+
+<footer>
+  <p data-t="footer">Web version of a C++ prototype. Hybrid digits work on any ordinary screen. The owner-only screen is simulated: it needs special hardware.</p>
+</footer>
+
+<script>
+{
+const W = 340, H = 740;              // экран телефона в логических пикселях
+const TOP = 210, BOT = H - 70;       // область, где всплывают цифры
+const STEP = 12, SHAKE = 0.5, RIPPLE = 0.6;
+const POP = 0.4;                     // сколько секунд нажатая цифра светится зелёным
+const GREEN = 'rgb(52,210,123)';
+const DIM = '#8c95a8', ACCENT = '#ff6b5b';
+const FONT = 'Inter, system-ui, sans-serif';
+const PAL = ['#e74c3c', '#2ecc71', '#3498db', '#f1c40f', '#9b59b6', '#1abc9c', '#e67e22', '#ecf0f1'];
+
+// ---------- Языки ----------
+const LANGS = [
+  {id: 'en', name: 'English'}, {id: 'nl', name: 'Nederlands'}, {id: 'de', name: 'Deutsch'},
+  {id: 'fr', name: 'Français'}, {id: 'ru', name: 'Русский'},
+];
+
+const T = {
+  en: {
+    title: 'floatlock — floating digits',
+    intro: 'Digits rise from the depths of the screen at random spots and fade away. Tap the digits of your code in order, wherever you catch them. Demo code: 314159.',
+    owner: 'You (owner)', ownerSub: 'you see the digits',
+    side: 'Someone beside you', sideSub: 'sees only your finger touches',
+    panel: 'How the digits rise', styleGroup: 'Phone style', styleA: 'Style A', styleB: 'Style B',
+    spawn: 'New digit every', rise: 'Rise', hold: 'On the surface', fade: 'Sink back',
+    minSize: 'Size from', maxSize: 'Size up to', sec: 's',
+    pin: 'Code, 4–8 digits', pinNote: 'Don’t type your real phone code here.',
+    pinBad: 'Needs 4 to 8 digits. The previous code still applies.',
+    copy: 'Copy settings', reset: 'Defaults',
+    copied: 'Copied as C++ constants for src/main.cpp.',
+    copyFail: 'The browser blocked copying. Here is the text:',
+    footer: 'Web version of a C++ prototype. Hybrid digits work on any ordinary screen. The owner-only screen is simulated: it needs special hardware.',
+    enter: 'Enter code', unlocked: 'Unlocked', tapLock: 'tap to lock',
+    side1: 'screen visible to the owner only', side2: 'from here only touches show',
+    ariaOwner: 'Owner’s screen with rising digits', ariaSide: 'The screen as seen from the side',
+    screenGroup: 'Screen', modeHybrid: 'Hybrid digits', modePrivate: 'Owner-only screen',
+    hybridHint: 'Real on any screen: up close you see the true digit, from afar a decoy.',
+    privateHint: 'Simulated: needs a screen that lights up for the owner only.',
+    dist: 'Bystander distance', meter: 'm', sideSubHybrid: 'sees the same screen from {d} m',
+    lang: 'Language',
+  },
+  nl: {
+    title: 'floatlock — opkomende cijfers',
+    intro: 'Cijfers komen op willekeurige plekken uit de diepte van het scherm omhoog en vervagen weer. Tik de cijfers van je code op volgorde aan, waar je ze ook ziet. Democode: 314159.',
+    owner: 'Jij (eigenaar)', ownerSub: 'jij ziet de cijfers',
+    side: 'Iemand naast je', sideSub: 'ziet alleen je vingertikken',
+    panel: 'Hoe de cijfers opkomen', styleGroup: 'Telefoonstijl', styleA: 'Stijl A', styleB: 'Stijl B',
+    spawn: 'Nieuw cijfer elke', rise: 'Opkomen', hold: 'Aan het oppervlak', fade: 'Wegzakken',
+    minSize: 'Grootte vanaf', maxSize: 'Grootte tot', sec: 's',
+    pin: 'Code, 4–8 cijfers', pinNote: 'Typ hier niet je echte telefooncode.',
+    pinBad: 'Er zijn 4 tot 8 cijfers nodig. De vorige code blijft gelden.',
+    copy: 'Instellingen kopiëren', reset: 'Standaard',
+    copied: 'Gekopieerd als C++-constanten voor src/main.cpp.',
+    copyFail: 'De browser blokkeerde het kopiëren. Hier is de tekst:',
+    footer: 'Webversie van een C++-prototype. Hybride cijfers werken op elk gewoon scherm. Het privéscherm is gesimuleerd: daarvoor is speciale hardware nodig.',
+    enter: 'Voer code in', unlocked: 'Ontgrendeld', tapLock: 'tik om te vergrendelen',
+    side1: 'scherm alleen zichtbaar voor de eigenaar', side2: 'hiervandaan zie je alleen tikken',
+    ariaOwner: 'Scherm van de eigenaar met opkomende cijfers', ariaSide: 'Het scherm gezien van opzij',
+    screenGroup: 'Scherm', modeHybrid: 'Hybride cijfers', modePrivate: 'Privéscherm',
+    hybridHint: 'Echt, op elk scherm: van dichtbij zie je het echte cijfer, van ver een lokcijfer.',
+    privateHint: 'Gesimuleerd: vereist een scherm dat alleen naar de eigenaar licht geeft.',
+    dist: 'Afstand van de toeschouwer', meter: 'm', sideSubHybrid: 'ziet hetzelfde scherm van {d} m',
+    lang: 'Taal',
+  },
+  de: {
+    title: 'floatlock — aufsteigende Ziffern',
+    intro: 'Ziffern steigen an zufälligen Stellen aus der Tiefe des Bildschirms auf und verblassen wieder. Tippe die Ziffern deines Codes der Reihe nach an, wo immer du sie erwischst. Demo-Code: 314159.',
+    owner: 'Du (Besitzer)', ownerSub: 'du siehst die Ziffern',
+    side: 'Jemand neben dir', sideSub: 'sieht nur die Berührungen deines Fingers',
+    panel: 'Wie die Ziffern aufsteigen', styleGroup: 'Telefonstil', styleA: 'Stil A', styleB: 'Stil B',
+    spawn: 'Neue Ziffer alle', rise: 'Aufsteigen', hold: 'An der Oberfläche', fade: 'Absinken',
+    minSize: 'Größe ab', maxSize: 'Größe bis', sec: 's',
+    pin: 'Code, 4–8 Ziffern', pinNote: 'Gib hier nicht deinen echten Handy-Code ein.',
+    pinBad: 'Es braucht 4 bis 8 Ziffern. Der bisherige Code gilt weiter.',
+    copy: 'Einstellungen kopieren', reset: 'Standardwerte',
+    copied: 'Als C++-Konstanten für src/main.cpp kopiert.',
+    copyFail: 'Der Browser hat das Kopieren blockiert. Hier ist der Text:',
+    footer: 'Webversion eines C++-Prototyps. Hybride Ziffern funktionieren auf jedem normalen Bildschirm. Der Privat-Bildschirm ist simuliert: Dafür braucht es spezielle Hardware.',
+    enter: 'Code eingeben', unlocked: 'Entsperrt', tapLock: 'tippen zum Sperren',
+    side1: 'Bildschirm nur für den Besitzer sichtbar', side2: 'von hier sieht man nur Berührungen',
+    ariaOwner: 'Bildschirm des Besitzers mit aufsteigenden Ziffern', ariaSide: 'Der Bildschirm von der Seite gesehen',
+    screenGroup: 'Bildschirm', modeHybrid: 'Hybride Ziffern', modePrivate: 'Privat-Bildschirm',
+    hybridHint: 'Echt, auf jedem Bildschirm: Aus der Nähe siehst du die echte Ziffer, aus der Ferne eine falsche.',
+    privateHint: 'Simuliert: Dafür braucht es einen Bildschirm, der nur zum Besitzer leuchtet.',
+    dist: 'Abstand des Zuschauers', meter: 'm', sideSubHybrid: 'sieht denselben Bildschirm aus {d} m',
+    lang: 'Sprache',
+  },
+  fr: {
+    title: 'floatlock — chiffres flottants',
+    intro: 'Des chiffres remontent des profondeurs de l’écran à des endroits aléatoires, puis s’effacent. Touchez les chiffres de votre code dans l’ordre, là où vous les attrapez. Code de démo : 314159.',
+    owner: 'Vous (propriétaire)', ownerSub: 'vous voyez les chiffres',
+    side: 'Quelqu’un à côté', sideSub: 'ne voit que les touches du doigt',
+    panel: 'Comment remontent les chiffres', styleGroup: 'Style du téléphone', styleA: 'Style A', styleB: 'Style B',
+    spawn: 'Nouveau chiffre toutes les', rise: 'Remontée', hold: 'En surface', fade: 'Retour en profondeur',
+    minSize: 'Taille minimale', maxSize: 'Taille maximale', sec: 's',
+    pin: 'Code, 4 à 8 chiffres', pinNote: 'N’entrez pas ici le vrai code de votre téléphone.',
+    pinBad: 'Il faut 4 à 8 chiffres. L’ancien code reste actif.',
+    copy: 'Copier les réglages', reset: 'Par défaut',
+    copied: 'Copié sous forme de constantes C++ pour src/main.cpp.',
+    copyFail: 'Le navigateur a bloqué la copie. Voici le texte :',
+    footer: 'Version web d’un prototype C++. Les chiffres hybrides fonctionnent sur n’importe quel écran ordinaire. L’écran privé est simulé : il exige un matériel spécial.',
+    enter: 'Saisissez le code', unlocked: 'Déverrouillé', tapLock: 'touchez pour verrouiller',
+    side1: 'écran visible par le propriétaire seul', side2: 'd’ici, on ne voit que les touches',
+    ariaOwner: 'Écran du propriétaire avec des chiffres qui remontent', ariaSide: 'L’écran vu de côté',
+    screenGroup: 'Écran', modeHybrid: 'Chiffres hybrides', modePrivate: 'Écran privé',
+    hybridHint: 'Réel, sur tout écran : de près, on voit le vrai chiffre ; de loin, un leurre.',
+    privateHint: 'Simulé : il faut un écran qui n’éclaire que le propriétaire.',
+    dist: 'Distance de l’observateur', meter: 'm', sideSubHybrid: 'voit le même écran à {d} m',
+    lang: 'Langue',
+  },
+  ru: {
+    title: 'floatlock — всплывающие цифры',
+    intro: 'Цифры всплывают из глубины экрана в случайных местах и гаснут. Нажимай цифры своего кода по порядку, где успеешь. Демо-код — 314159.',
+    owner: 'Ты — владелец', ownerSub: 'видишь цифры',
+    side: 'Человек сбоку', sideSub: 'видит только касания пальца',
+    panel: 'Как всплывают цифры', styleGroup: 'Корпус телефона', styleA: 'Корпус A', styleB: 'Корпус B',
+    spawn: 'Новая цифра каждые', rise: 'Всплытие', hold: 'На поверхности', fade: 'Уход в глубину',
+    minSize: 'Размер от', maxSize: 'Размер до', sec: 'с',
+    pin: 'Код, 4–8 цифр', pinNote: 'Не вводи сюда настоящий код от телефона.',
+    pinBad: 'Нужно от 4 до 8 цифр. Пока действует прежний код.',
+    copy: 'Скопировать настройки', reset: 'По умолчанию',
+    copied: 'Скопировано как константы C++ для src/main.cpp.',
+    copyFail: 'Браузер не дал скопировать. Вот текст:',
+    footer: 'Веб-версия прототипа на C++. Гибридные цифры работают на любом обычном экране. Экран только для владельца смоделирован: для него нужно особое «железо».',
+    enter: 'Введите код', unlocked: 'Разблокировано', tapLock: 'нажми, чтобы заблокировать',
+    side1: 'экран виден только владельцу', side2: 'отсюда видно только касания',
+    ariaOwner: 'Экран владельца: всплывающие цифры', ariaSide: 'Экран, каким его видит человек сбоку',
+    screenGroup: 'Экран', modeHybrid: 'Гибридные цифры', modePrivate: 'Экран для владельца',
+    hybridHint: 'По-настоящему, на любом экране: вблизи видна настоящая цифра, издалека — ложная.',
+    privateHint: 'Смоделировано: нужен экран, который светит только владельцу.',
+    dist: 'Расстояние до человека сбоку', meter: 'м', sideSubHybrid: 'видит тот же экран с {d} м',
+    lang: 'Язык',
+  },
+};
+
+// Настройки всплытия — те же, что вверху src/main.cpp.
+const DEF = [
+  {id: 'spawn',   min: 0.05, max: 1,   step: 0.01, val: 0.22, unit: 's',  cpp: 'kSpawnEvery'},
+  {id: 'rise',    min: 0.05, max: 2,   step: 0.05, val: 0.45, unit: 's',  cpp: 'kRiseTime'},
+  {id: 'hold',    min: 0.1,  max: 4,   step: 0.05, val: 2.00, unit: 's',  cpp: 'kHoldTime'},
+  {id: 'fade',    min: 0.05, max: 3,   step: 0.05, val: 0.70, unit: 's',  cpp: 'kFadeTime'},
+  {id: 'minSize', min: 14,   max: 100, step: 1,    val: 26,   unit: 'px', cpp: 'kMinSize'},
+  {id: 'maxSize', min: 20,   max: 140, step: 1,    val: 70,   unit: 'px', cpp: 'kMaxSize'},
+  {id: 'dist',    min: 0.5,  max: 3,   step: 0.1,  val: 1.0,  unit: 'm',  cpp: 'kBystanderDist'},
+];
+
+const S = {style: 'A', screen: 'hybrid'};   // screen: 'hybrid' или 'private'
+for (const d of DEF) S[d.id] = d.val;
+
+const G = {pin: '314159', entered: '', digits: [], ripples: [], bag: [], spawnT: 0, shake: 0, unlockIn: 0, t: 0, mode: 'locked'};
+const UI = {lang: 'en', pinBad: false, status: ''};   // status: '', 'copied' или 'copyFail'
+const tr = () => T[UI.lang];
+
+const $ = id => document.getElementById(id);
+const rand = (a, b) => a + Math.random() * (b - a);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+
+// ---------- Логика ----------
+
+// 0 — цифра в глубине, 1 — на поверхности.
+function vis(f) {
+  if (f.age < S.rise) return f.age / S.rise;
+  if (f.age < S.rise + S.hold) return 1;
+  return Math.max(0, 1 - (f.age - S.rise - S.hold) / S.fade);
+}
+
+const ease = v => v * v * (3 - 2 * v);   // плавное начало и конец
+
+// Размер, с которым цифра нарисована сейчас: всплывая, она растёт.
+// Гибридная цифра не растёт: в уменьшенной пропадают детали настоящей цифры,
+// и даже владелец увидел бы ложную.
+function drawnSize(f) {
+  if (S.screen === 'hybrid') return Math.max(f.size, HYBRID_MIN);
+  if (reduce.matches) return f.size;
+  return f.size * (0.55 + 0.45 * ease(vis(f)));
+}
+
+// Перемешанный «мешок» 0–9: за 10 появлений всплывает каждая цифра.
+function nextDigit() {
+  if (!G.bag.length) {
+    G.bag = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+    for (let i = 9; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [G.bag[i], G.bag[j]] = [G.bag[j], G.bag[i]];
+    }
+  }
+  return G.bag.pop();
+}
+
+function spawn() {
+  // hit — секунды с момента нажатия; -1 — цифру ещё не нажимали.
+  const d = nextDigit();
+  const f = {d, decoy: -1, size: rand(S.minSize, S.maxSize), age: 0, x: 0, y: 0, hit: -1, hitSize: 0};
+  const half = f.size * 0.6;
+  for (let k = 0; k < 16; k++) {     // ищем место, где цифра не налезает на соседние
+    f.x = rand(20 + half, W - 20 - half);
+    f.y = rand(TOP + half, BOT - half);
+    const free = G.digits.every(o => {
+      const m = (f.size + o.size) * 0.55;
+      return (f.x - o.x) ** 2 + (f.y - o.y) ** 2 >= m * m;
+    });
+    if (free) break;
+  }
+  G.digits.push(f);
+}
+
+function tap(x, y) {
+  G.ripples.push({x, y, age: 0});
+  if (G.mode === 'open') { G.mode = 'locked'; G.entered = ''; return; }
+  if (G.shake > 0 || G.unlockIn > 0) return;
+  // Если цифры перекрываются, засчитываем ту, к центру которой палец ближе.
+  let best = -1, bestDist = 1;     // 1 — край зоны нажатия, 0 — центр цифры
+  G.digits.forEach((f, i) => {
+    if (f.hit >= 0 || vis(f) < 0.3) return;   // уже нажата, ещё в глубине или уже ушла
+    const r = drawnSize(f) * 0.6;
+    const dist = ((x - f.x) ** 2 + (y - f.y) ** 2) / (r * r);
+    if (dist <= bestDist) { best = i; bestDist = dist; }
+  });
+  if (best < 0) return;
+  const f = G.digits[best];
+  G.entered += f.d;
+  f.hit = 0;                       // цифра вспыхнет зелёным и исчезнет
+  f.hitSize = drawnSize(f);
+  if (G.entered.length === G.pin.length) {            // проверяем только полный код
+    if (G.entered === G.pin) G.unlockIn = POP;       // разблокируем после вспышки
+    else G.shake = SHAKE;
+  }
+}
+
+function update(dt) {
+  if (!reduce.matches) G.t += dt;
+  for (const f of G.digits) { f.age += dt; if (f.hit >= 0) f.hit += dt; }
+  G.digits = G.digits.filter(f => f.hit >= 0 ? f.hit < POP : f.age < S.rise + S.hold + S.fade);
+  for (const r of G.ripples) r.age += dt;
+  G.ripples = G.ripples.filter(r => r.age <= RIPPLE);
+  if (G.shake > 0) {
+    G.shake -= dt;
+    if (G.shake <= 0) { G.shake = 0; G.entered = ''; }
+  }
+  if (G.unlockIn > 0) {
+    G.unlockIn -= dt;
+    if (G.unlockIn <= 0) { G.unlockIn = 0; G.mode = 'open'; G.entered = ''; G.digits = []; }
+  }
+  if (G.mode === 'locked') {
+    G.spawnT += dt;
+    while (G.spawnT >= S.spawn) { G.spawnT -= S.spawn; spawn(); }
+  }
+}
+
+// ---------- Гибридные цифры ----------
+// Гибридная картинка = мелкие детали настоящей цифры + размытая ложная цифра.
+// Вблизи глаз различает мелкие детали и читает настоящую цифру. Издалека
+// мелкие детали сливаются, и остаётся только размытая ложная цифра.
+const TILE = 128, GLYPH_PX = 100;    // заготовка цифры и размер шрифта в ней
+const HY = {high: 1, low: 9, base: 0.06, kHigh: 1.8, kLow: 1.2};
+const EYE = 0.35;                    // с какого расстояния на экран смотрит владелец, м
+const HYBRID_MIN = 40;               // мельче 40 px деталям настоящей цифры не хватает пикселей
+let fontsReady = false;
+const glyphs = [], tiles = new Map();
+
+// Яркость цифры d в заготовке TILE×TILE: 0 — фон, 1 — штрих.
+function glyph(d) {
+  if (glyphs[d]) return glyphs[d];
+  const c = document.createElement('canvas');
+  c.width = c.height = TILE;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, TILE, TILE);
+  text(g, String(d), GLYPH_PX, TILE / 2, TILE / 2, '#fff', 600);
+  const px = g.getImageData(0, 0, TILE, TILE).data;
+  const out = new Float32Array(TILE * TILE);
+  for (let i = 0; i < out.length; i++) out[i] = px[i * 4] / 255;
+  return (glyphs[d] = out);
+}
+
+// Скользящее среднее по окну 2r+1 вдоль строк или столбцов.
+function boxLine(src, dst, r, step, stride) {
+  for (let line = 0; line < TILE; line++) {
+    const o = line * stride;
+    let acc = 0;
+    for (let i = 0; i <= r && i < TILE; i++) acc += src[o + i * step];
+    for (let i = 0; i < TILE; i++) {
+      dst[o + i * step] = acc / (2 * r + 1);
+      if (i + r + 1 < TILE) acc += src[o + (i + r + 1) * step];
+      if (i - r >= 0) acc -= src[o + (i - r) * step];
+    }
+  }
+}
+
+// Размытие: три прохода среднего по строкам и столбцам ≈ гауссово размытие.
+function blur(src, r) {
+  const a = Float32Array.from(src), b = new Float32Array(src.length);
+  for (let pass = 0; pass < 3; pass++) {
+    boxLine(a, b, r, 1, TILE);
+    boxLine(b, a, r, TILE, 1);
+  }
+  return a;
+}
+
+// Пары, где одна цифра «вписана» в другую (3 и 8, 1 и 4), путают даже владельца:
+// размытая ложная цифра дорисовывает недостающие штрихи. Поэтому ложную цифру
+// берём из DECOYS цифр, меньше всего похожих на настоящую по начертанию.
+const DECOYS = 4;
+let decoyTable = null;               // decoyTable[d] — допустимые ложные цифры для d
+
+function pickDecoy(d) {
+  if (!decoyTable) {
+    const soft = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(k => blur(glyph(k), 3));
+    const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+    decoyTable = soft.map((a, i) => soft
+      // Какая доля меньшей цифры лежит на штрихах большей: 1 — целиком внутри.
+      .map((b, j) => ({j, sim: j === i ? Infinity : dot(a, b) / Math.min(dot(a, a), dot(b, b))}))
+      .sort((x, y) => x.sim - y.sim)
+      .slice(0, DECOYS)
+      .map(x => x.j));
+  }
+  const options = decoyTable[d];
+  return options[Math.floor(Math.random() * options.length)];
+}
+
+// Заготовка гибридной цифры: настоящая real, ложная decoy, цвет color.
+function tile(real, decoy, color) {
+  const key = `${real}${decoy}${color}`;
+  if (tiles.has(key)) return tiles.get(key);
+  const c = document.createElement('canvas');
+  c.width = c.height = TILE;
+  const g = c.getContext('2d');
+  if (color !== 'white') {           // цветная версия: перекрашиваем белую
+    g.drawImage(tile(real, decoy, 'white'), 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = color;
+    g.fillRect(0, 0, TILE, TILE);
+  } else {
+    const A = glyph(real), lowA = blur(A, HY.high), lowB = blur(glyph(decoy), HY.low);
+    const img = g.createImageData(TILE, TILE), px = img.data, R = TILE * 0.48;
+    for (let y = 0; y < TILE; y++) {
+      for (let x = 0; x < TILE; x++) {
+        const i = y * TILE + x;
+        const edge = Math.hypot(x + 0.5 - TILE / 2, y + 0.5 - TILE / 2) / R;
+        const mask = Math.min(1, Math.max(0, (1 - edge) / 0.25));      // мягкий край диска
+        const l = HY.base + HY.kLow * lowB[i] + HY.kHigh * (A[i] - lowA[i]);
+        px[i * 4] = 225; px[i * 4 + 1] = 238; px[i * 4 + 2] = 255;
+        px[i * 4 + 3] = 255 * mask * Math.min(1, Math.max(0, l));
+      }
+    }
+    g.putImageData(img, 0, 0);
+  }
+  tiles.set(key, c);
+  return c;
+}
+
+// Вид издалека: картинка уменьшается в f раз (детали мельче глаза пропадают),
+// затем растягивается обратно. Уменьшаем по половине, чтобы честно усреднять.
+const chain = [];
+function shrink(src, f) {
+  const tw = Math.max(4, Math.round(src.width / f)), th = Math.max(4, Math.round(src.height / f));
+  let cur = src;
+  for (let i = 0; ; i++) {
+    const nw = Math.max(tw, Math.floor(cur.width / 2)), nh = Math.max(th, Math.floor(cur.height / 2));
+    const c = chain[i] || (chain[i] = document.createElement('canvas'));
+    if (c.width !== nw || c.height !== nh) { c.width = nw; c.height = nh; }
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    g.clearRect(0, 0, nw, nh);
+    g.drawImage(cur, 0, 0, nw, nh);
+    cur = c;
+    if (nw === tw && nh === th) return cur;
+  }
+}
+
+function farView(g) {
+  const src = views[0].c;            // экран владельца, уже нарисованный в этом кадре
+  const small = shrink(src, Math.max(1, S.dist / EYE) * dpr);
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(small, 0, 0, g.canvas.width, g.canvas.height);
+  g.restore();
+}
+
+// ---------- Рисование ----------
+
+const dpr = Math.min(window.devicePixelRatio || 1, 2);
+const views = [{c: $('cOwner'), owner: true}, {c: $('cSide'), owner: false}];
+for (const v of views) {
+  v.c.width = W * dpr;
+  v.c.height = H * dpr;
+  v.g = v.c.getContext('2d');
+  v.g.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function text(g, s, px, cx, cy, color, weight = 400) {
+  g.font = `${weight} ${px}px ${FONT}`;
+  g.fillStyle = color;
+  g.textAlign = 'center';
+  g.textBaseline = 'alphabetic';
+  const m = g.measureText(s);
+  g.fillText(s, cx, cy + (m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+}
+
+function rr(g, x, y, w, h, r) {
+  g.beginPath();
+  if (g.roundRect) g.roundRect(x, y, w, h, r); else g.rect(x, y, w, h);
+}
+
+function dot(g, x, y, r) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); }
+
+function clock() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+}
+
+// «Жидкие пиксели»: каждая точка как будто на ножке и ходит вверх-вниз.
+function liquid(g, owner) {
+  const t = G.t;
+  g.fillStyle = owner ? 'rgb(60,150,235)' : 'rgb(120,120,130)';
+  for (let y = STEP / 2; y < H; y += STEP) {
+    for (let x = STEP / 2; x < W; x += STEP) {
+      const h = 0.5 * Math.sin(x * 0.045 + t * 1.7) * Math.cos(y * 0.031 - t * 1.2) +
+                0.3 * Math.sin((x + y) * 0.021 + t * 2.3);
+      let lift = 0;
+      if (owner && G.mode === 'locked') {
+        for (const f of G.digits) {
+          const r = f.size * 0.9;
+          const d2 = ((x - f.x) ** 2 + (y - f.y) ** 2) / (r * r);
+          const v = f.hit >= 0 ? 1 - f.hit / POP : vis(f);
+          if (d2 < 4) lift += v * Math.exp(-d2);
+        }
+        lift = Math.min(lift, 1.5);
+      }
+      const b = owner ? 0.18 + 0.10 * h + 0.35 * lift : 0.14 + 0.05 * h;
+      g.globalAlpha = Math.min(1, Math.max(0, b));
+      dot(g, x, y, 1.5 + 0.6 * h + 1.2 * lift);
+      g.fill();
+    }
+  }
+  g.globalAlpha = 1;
+}
+
+function digits(g) {
+  const hybrid = S.screen === 'hybrid' && fontsReady;
+  for (const f of G.digits) {
+    if (hybrid) {                  // гибридная цифра; нажатая — зелёная вспышка
+      if (f.decoy < 0) f.decoy = pickDecoy(f.d);
+      const p = f.hit >= 0 ? f.hit / POP : 0;
+      const s = f.hit >= 0 ? f.hitSize * (1 + 0.25 * p) : drawnSize(f);
+      const D = TILE * s / GLYPH_PX;
+      g.globalAlpha = f.hit >= 0 ? 1 - p : ease(vis(f));
+      g.drawImage(tile(f.d, f.decoy, f.hit >= 0 ? GREEN : 'white'), f.x - D / 2, f.y - D / 2, D, D);
+      continue;
+    }
+    if (f.hit >= 0) {              // нажатая цифра: зелёная вспышка, растёт и гаснет
+      const p = f.hit / POP, s = f.hitSize * (1 + 0.25 * p);
+      g.globalAlpha = 0.35 * (1 - p);
+      g.fillStyle = GREEN;
+      dot(g, f.x, f.y, s * 0.8);
+      g.fill();
+      g.globalAlpha = 1 - p;
+      text(g, String(f.d), s, f.x, f.y, GREEN, 600);
+      continue;
+    }
+    const e = ease(vis(f)), s = drawnSize(f);
+    g.globalAlpha = 0.12 * e;
+    g.fillStyle = 'rgb(80,170,255)';
+    dot(g, f.x, f.y, s * 0.75);
+    g.fill();
+    g.globalAlpha = e;
+    text(g, String(f.d), s, f.x, f.y, '#fff', 500);
+  }
+  g.globalAlpha = 1;
+}
+
+function ripples(g, color) {
+  g.strokeStyle = g.fillStyle = color;
+  g.lineWidth = 2;
+  for (const r of G.ripples) {
+    const t = r.age / RIPPLE, rad = 6 + 26 * t;
+    g.globalAlpha = 1 - t;
+    dot(g, r.x, r.y, rad - 1);
+    g.stroke();
+    g.globalAlpha = 0.6 * (1 - t);
+    dot(g, r.x, r.y, 5 * (1 - t));
+    g.fill();
+  }
+  g.globalAlpha = 1;
+}
+
+function statusBar(g) {
+  g.font = `500 16px ${FONT}`;
+  g.fillStyle = '#fff';
+  g.textAlign = 'left';
+  g.textBaseline = 'top';
+  g.fillText(clock(), 30, 14);
+  const bx = W - 54, by = 16;
+  g.strokeStyle = '#fff';
+  g.lineWidth = 1;
+  g.strokeRect(bx + 0.5, by + 0.5, 22, 11);
+  g.fillRect(bx + 22, by + 3, 2, 5);
+  g.fillRect(bx + 2, by + 2, 14, 7);
+}
+
+function lockScreen(g) {
+  const cx = W / 2;
+  text(g, clock(), 64, cx, 95, '#fff', 500);
+  text(g, tr().enter, 18, cx, 148, DIM);
+  const n = G.pin.length, gap = 22;
+  const sh = G.shake > 0 ? Math.sin(G.shake * 60) * 10 * (G.shake / SHAKE) : 0;
+  const x0 = cx - gap * (n - 1) / 2 + sh;
+  const col = G.shake > 0 ? ACCENT : '#fff';
+  for (let i = 0; i < n; i++) {
+    dot(g, x0 + i * gap, 180, 6);
+    if (i < G.entered.length) { g.fillStyle = col; g.fill(); }
+    else { g.globalAlpha = 0.6; g.strokeStyle = col; g.lineWidth = 1.5; g.stroke(); g.globalAlpha = 1; }
+  }
+  digits(g);
+}
+
+function homeScreen(g) {
+  const cx = W / 2;
+  text(g, tr().unlocked, 22, cx, 80, '#fff', 500);
+  const cols = 4, rows = 5, ic = 58, gap = 18;
+  const x0 = (W - (cols * ic + (cols - 1) * gap)) / 2, y0 = 130;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      g.fillStyle = PAL[(r * cols + c) % PAL.length];
+      rr(g, x0 + c * (ic + gap), y0 + r * (ic + gap + 14), ic, ic, 14);
+      g.fill();
+    }
+  }
+  text(g, tr().tapLock, 15, cx, H - 60, DIM);
+}
+
+function sideScreen(g) {
+  g.globalAlpha = 0.6;
+  text(g, tr().side1, 15, W / 2, H / 2 - 12, DIM);
+  text(g, tr().side2, 15, W / 2, H / 2 + 12, DIM);
+  g.globalAlpha = 1;
+}
+
+// Вырез под камеру и полоска или кнопки внизу.
+function details(g, owner) {
+  const cx = W / 2;
+  const line = owner ? 'rgba(255,255,255,.6)' : 'rgba(140,149,168,.4)';
+  g.fillStyle = '#000';
+  if (S.style === 'A') {
+    rr(g, cx - 50, 10, 100, 28, 14); g.fill();
+    g.fillStyle = line;
+    rr(g, cx - 60, H - 14, 120, 5, 2.5); g.fill();
+  } else {
+    dot(g, cx, 20, 8); g.fill();
+    const y = H - 24;
+    g.strokeStyle = line;
+    g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(cx - 72, y - 7); g.lineTo(cx - 84, y); g.lineTo(cx - 72, y + 7); g.closePath(); g.stroke();
+    dot(g, cx, y, 6.75); g.stroke();
+    g.strokeRect(cx + 66, y - 6, 12, 12);
+  }
+}
+
+function draw(v) {
+  const g = v.g;
+  if (!v.owner && S.screen === 'hybrid') {
+    farView(g);                    // тот же экран, каким его видно с расстояния
+    ripples(g, ACCENT);            // палец виден чётко: он ближе к наблюдателю
+    details(g, false);
+    return;
+  }
+  g.fillStyle = '#060a12';
+  g.fillRect(0, 0, W, H);
+  liquid(g, v.owner);
+  if (v.owner) {
+    statusBar(g);
+    if (G.mode === 'locked') lockScreen(g); else homeScreen(g);
+    ripples(g, 'rgba(255,255,255,.35)');
+  } else {
+    sideScreen(g);
+    ripples(g, ACCENT);
+  }
+  details(g, v.owner);
+}
+
+let last = 0;
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  update(dt);
+  for (const v of views) draw(v);
+  requestAnimationFrame(frame);
+}
+
+// ---------- Управление ----------
+
+$('langs').innerHTML = LANGS.map(l =>
+  `<button type="button" data-lang="${l.id}" lang="${l.id}" title="${l.name}" aria-label="${l.name}">${l.id.toUpperCase()}</button>`
+).join('');
+
+$('ctl').innerHTML = DEF.map(d =>
+  `<label class="row" for="${d.id}"><span data-t="${d.id}"></span><output id="${d.id}Out"></output>` +
+  `<input type="range" id="${d.id}" min="${d.min}" max="${d.max}" step="${d.step}"></label>`
+).join('');
+
+function num(v, digits) {
+  return new Intl.NumberFormat(UI.lang, {minimumFractionDigits: digits, maximumFractionDigits: digits}).format(v);
+}
+
+function fmt(d) {
+  if (d.unit === 'px') return Math.round(S[d.id]) + ' px';
+  if (d.unit === 'm') return num(S[d.id], 1) + ' ' + tr().meter;
+  return num(S[d.id], 2) + ' ' + tr().sec;
+}
+
+function sync() {
+  for (const d of DEF) {
+    $(d.id).value = S[d.id];
+    $(d.id + 'Out').textContent = fmt(d);
+  }
+  const t = tr(), hybrid = S.screen === 'hybrid';
+  $('dist').closest('label').hidden = !hybrid;
+  $('sideSub').textContent = hybrid ? t.sideSubHybrid.replace('{d}', num(S.dist, 1)) : t.sideSub;
+  $('modeHint').textContent = hybrid ? t.hybridHint : t.privateHint;
+}
+
+// Переводит все надписи страницы на текущий язык.
+function applyLang() {
+  const t = tr();
+  document.documentElement.lang = UI.lang;
+  document.title = t.title;
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = t[el.dataset.t];
+  for (const el of document.querySelectorAll('[data-ta]')) el.setAttribute('aria-label', t[el.dataset.ta]);
+  for (const b of document.querySelectorAll('[data-lang]')) b.setAttribute('aria-pressed', String(b.dataset.lang === UI.lang));
+  $('pinNote').textContent = UI.pinBad ? t.pinBad : t.pinNote;
+  $('status').textContent = UI.status ? t[UI.status] : '';
+  sync();
+}
+
+function setLang(id) {
+  if (!T[id]) return;
+  UI.lang = id;
+  try { localStorage.setItem('floatlock.lang', id); } catch {}
+  applyLang();
+}
+
+function setScreen(m) {
+  S.screen = m;
+  $('modeHybrid').setAttribute('aria-pressed', String(m === 'hybrid'));
+  $('modePrivate').setAttribute('aria-pressed', String(m === 'private'));
+  sync();
+}
+
+function setStyle(s) {
+  S.style = s;
+  $('app').classList.toggle('b', s === 'B');
+  $('styleA').setAttribute('aria-pressed', String(s === 'A'));
+  $('styleB').setAttribute('aria-pressed', String(s === 'B'));
+}
+
+for (const d of DEF) {
+  $(d.id).addEventListener('input', e => {
+    S[d.id] = +e.target.value;
+    if (d.id === 'minSize' && S.minSize > S.maxSize) S.maxSize = S.minSize;
+    if (d.id === 'maxSize' && S.maxSize < S.minSize) S.minSize = S.maxSize;
+    sync();
+  });
+}
+
+$('langs').addEventListener('click', e => {
+  const b = e.target.closest('[data-lang]');
+  if (b) setLang(b.dataset.lang);
+});
+
+$('modeHybrid').addEventListener('click', () => setScreen('hybrid'));
+$('modePrivate').addEventListener('click', () => setScreen('private'));
+$('styleA').addEventListener('click', () => setStyle('A'));
+$('styleB').addEventListener('click', () => setStyle('B'));
+
+$('reset').addEventListener('click', () => {
+  for (const d of DEF) S[d.id] = d.val;
+  UI.status = '';
+  $('out').hidden = true;
+  applyLang();
+});
+
+$('pin').addEventListener('input', e => {
+  const v = e.target.value.replace(/\D/g, '').slice(0, 8);
+  e.target.value = v;
+  UI.pinBad = v.length < 4;
+  if (!UI.pinBad) { G.pin = v; G.entered = ''; G.shake = 0; G.unlockIn = 0; G.mode = 'locked'; }
+  $('pinNote').textContent = UI.pinBad ? tr().pinBad : tr().pinNote;
+});
+
+$('copy').addEventListener('click', async () => {
+  const txt = DEF.map(d =>
+    `constexpr float ${d.cpp.padEnd(14)} = ${d.unit === 'px' ? S[d.id].toFixed(1) : S[d.id].toFixed(2)}f;`
+  ).join('\n');
+  try {
+    await navigator.clipboard.writeText(txt);
+    UI.status = 'copied';
+    $('out').hidden = true;
+  } catch {
+    UI.status = 'copyFail';
+    $('out').textContent = txt;
+    $('out').hidden = false;
+  }
+  $('status').textContent = tr()[UI.status];
+});
+
+$('cOwner').addEventListener('pointerdown', e => {
+  const r = e.currentTarget.getBoundingClientRect();
+  tap((e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height);
+});
+
+function start() {
+  let lang;
+  try { lang = localStorage.getItem('floatlock.lang'); } catch {}
+  UI.lang = T[lang] ? lang : 'en';
+  applyLang();
+  setStyle(S.style);
+  setScreen(S.screen);
+  // Гибридные цифры строятся из шрифта, поэтому ждём, пока он загрузится.
+  document.fonts.load(`600 ${GLYPH_PX}px Inter`).catch(() => {}).then(() => { fontsReady = true; });
+  requestAnimationFrame(t => { last = t; frame(t); });
+}
+
+start();
+}
+</script>
+</body>
+</html>
