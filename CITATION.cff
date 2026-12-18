@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "If you use or refer to this work, please cite it as below."
+title: "floatlock: floating-digit lock screen"
+type: software
+authors:
+  - family-names: Novikov
+    given-names: Aleksandre
+license: PolyForm-Small-Business-1.0.0
+repository-code: "https://github.com/novikovaleks/floatlock"
+url: "https://novikovaleks.github.io/floatlock/web/"
+doi: 10.5281/zenodo.25380360
+date-released: 2026-12-18
+keywords:
+  - lock screen
+  - PIN entry
+  - shoulder surfing
+  - hybrid images
+  - prior art

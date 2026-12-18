@@ -1,0 +1,17 @@
+{
+  "title": "floatlock: floating-digit lock screen",
+  "upload_type": "software",
+  "creators": [
+    {
+      "name": "Novikov, Aleksandre"
+    }
+  ],
+  "license": "polyform-small-business-1.0.0",
+  "keywords": [
+    "lock screen",
+    "PIN entry",
+    "shoulder surfing",
+    "hybrid images",
+    "prior art"
+  ]
+}

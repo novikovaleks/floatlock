@@ -101,6 +101,9 @@ on 18 December 2026:
   [DISCLOSURE.md](https://web.archive.org/web/20261218105933/https://github.com/novikovaleks/floatlock/blob/96af0f895849f96c5e5273207f1bc507b1b5323e/DISCLOSURE.md).
 - Software Heritage, first commit:
   [swh:1:rev:96af0f895849f96c5e5273207f1bc507b1b5323e](https://archive.softwareheritage.org/swh:1:rev:96af0f895849f96c5e5273207f1bc507b1b5323e).
+- Zenodo, release v0.1.2:
+  [doi:10.5281/zenodo.25380361](https://doi.org/10.5281/zenodo.25380361).
+  All versions: [doi:10.5281/zenodo.25380360](https://doi.org/10.5281/zenodo.25380360).
 
 ## Related work
 
